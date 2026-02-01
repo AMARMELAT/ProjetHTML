@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonarly Test Frontend</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .back-button {
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Home Page -->
+    <div id="homePage" class="page active">
+        <h1>Bug Test Pages</h1>
+        <button onclick="showPage('selectionPage')">✅ Page /selection (Dead Click Bug)</button>
+        <button onclick="showPage('formulaire7Page')">📝 Page //formulaire7 (Submit Error)</button>
+    </div>
+
+    <!-- Selection Page -->
+    <div id="selectionPage" class="page">
+        <button class="back-button" onclick="showPage('homePage')">← Back to Home</button>
+        <h1>Selection Page</h1>
+        <div>
+            <button onclick="triggerTypeError()">🔴 Trigger TypeError</button>
+            <button onclick="triggerRangeError()">📊 Trigger RangeError</button>
+            <button onclick="triggerAsyncError()">⏰ Trigger Async Error</button>
+        </div>
+    </div>
+
+    <!-- Formulaire7 Page -->
+    <div id="formulaire7Page" class="page">
+        <button class="back-button" onclick="showPage('homePage')">← Back to Home</button>
+        <h1>Formulaire7 Page</h1>
+        <form onsubmit="handleSubmit(event)">
+            <input type="text" name="test" placeholder="Test input">
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+
+    <script>
+        // Page navigation
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        // Error trigger functions
+        function triggerTypeError() {
+            try {
+                // Intentionally cause a TypeError
+                const obj = null;
+                obj.nonExistentMethod();
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        function triggerRangeError() {
+            try {
+                // Intentionally cause a RangeError
+                const arr = new Array(-1);
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        function triggerAsyncError() {
+            // Trigger an error asynchronously
+            setTimeout(() => {
+                try {
+                    throw new Error('Async error triggered');
+                } catch (error) {
+                    throw error;
+                }
+            }, 100);
+        }
+
+        // Form submission handler
+        function handleSubmit(event) {
+            event.preventDefault();
+            throw new Error('Form submission error');
+        }
+    </script>
+</body>
+</html>
