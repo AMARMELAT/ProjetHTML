@@ -180,21 +180,172 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Soumission du formulaire.
+    // Gestion du formulaire de profil avec les boutons d'édition.
+    // Récupère le formulaire de profil par son ID.
+    const profileForm = document.getElementById('profile-form');
+    const submitGlobal = document.getElementById('submit-changes');
+    let hasChange = false;
+
+    // Si le formulaire de profil existe sur la page.
+    if (profileForm && submitGlobal) {
+        // Pour chaque champ dans un conteneur avec la classe "field-wrapper".
+        profileForm.querySelectorAll('.field-wrapper').forEach(wrapper => {
+            const input = wrapper.querySelector('input');
+            const btnEdit = wrapper.querySelector('.edit-btn');
+            const btnSave = wrapper.querySelector('.save-btn');
+            const btnCancel = wrapper.querySelector('.cancel-btn');
+
+            // Vérifie que tous les éléments nécessaires existent.
+            if (!input || !btnEdit || !btnSave || !btnCancel) {
+                console.warn("Éléments manquants dans un field-wrapper :", wrapper);
+                return;
+            }
+
+            // Récupère la valeur originale depuis l'attribut data-original ou la valeur actuelle.
+            const original = input.dataset.original || input.value;
+
+            // Quand on clique sur le crayon, on active l'édition.
+            btnEdit.addEventListener('click', () => {
+                input.disabled = false;
+                input.focus();
+                btnEdit.classList.add('hidden');
+                btnSave.classList.remove('hidden');
+                btnCancel.classList.remove('hidden');
+            });
+
+            // Quand on clique sur la coche, on enregistre la modification.
+            btnSave.addEventListener('click', () => {
+                const newValue = input.value.trim();
+                // Si la nouvelle valeur diffère de l'original, on note le changement.
+                if (newValue !== original) {
+                    hasChange = true;
+                    input.dataset.modified = "true";  // Marque le champ comme modifié.
+                    submitGlobal.style.display = 'block'; // Affiche le bouton global.
+                }
+                input.disabled = true;
+                btnSave.classList.add('hidden');
+                btnCancel.classList.add('hidden');
+                btnEdit.classList.remove('hidden');
+            });
+
+            // Si on annule, on restaure la valeur d'origine.
+            btnCancel.addEventListener('click', () => {
+                input.value = original;
+                input.disabled = true;
+                btnSave.classList.add('hidden');
+                btnCancel.classList.add('hidden');
+                btnEdit.classList.remove('hidden');
+            });
+        });
+
+        // Lors de la soumission du formulaire de profil.
+        profileForm.addEventListener('submit', async (event) => {
+            event.preventDefault(); // Toujours empêcher la soumission par défaut pour AJAX.
+
+            if (!hasChange) {
+                alert("Aucune modification n'a été effectuée.");
+                return;
+            }
+
+            // Réactive temporairement les inputs désactivés pour récupérer leurs valeurs pour FormData.
+            const disabledInputs = [];
+            profileForm.querySelectorAll('input:disabled').forEach(input => {
+                input.disabled = false;
+                disabledInputs.push(input);
+            });
+
+            const formData = new FormData(profileForm);
+            formData.append('submit_changes', 'true');
+
+            // Réactive les inputs qui étaient désactivés pour la cohérence de l'UI.
+            disabledInputs.forEach(input => input.disabled = true);
+
+            try {
+                const response = await fetch(profileForm.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest' // En-tête standard pour identifier les requêtes AJAX.
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    let errorText = `HTTP error! status: ${response.status}`;
+                    try {
+                        const errorData = await response.text();
+                        console.error("Server error response (not OK):", errorData);
+                    } catch (e) {
+                        // Ignore si on ne peut pas lire le corps.
+                    }
+                    throw new Error(errorText);
+                }
+
+                const result = await response.json();
+
+                // Affiche les messages de débogage côté serveur s'ils sont présents.
+                if (result.debug) {
+                    console.log("Server Debug Messages:", result.debug);
+                }
+
+                if (result.success) {
+                    // Met à jour les champs avec les nouvelles données si disponibles.
+                    profileForm.querySelectorAll('.field-wrapper').forEach(wrapper => {
+                        const input = wrapper.querySelector('input');
+                        // Vérifie que result.newData existe et contient le champ spécifique.
+                        if (result.newData && input.name && result.newData[input.name]) {
+                            input.value = result.newData[input.name];
+                            input.dataset.original = result.newData[input.name]; // Met à jour la valeur originale.
+                        }
+                        input.disabled = true; // Désactive après la mise à jour.
+                        input.dataset.modified = "false"; // Réinitialise le drapeau modifié.
+                        const saveBtn = wrapper.querySelector('.save-btn');
+                        const cancelBtn = wrapper.querySelector('.cancel-btn');
+                        const editBtn = wrapper.querySelector('.edit-btn');
+                        if (saveBtn) saveBtn.classList.add('hidden');
+                        if (cancelBtn) cancelBtn.classList.add('hidden');
+                        if (editBtn) editBtn.classList.remove('hidden');
+                    });
+                    hasChange = false;
+                    submitGlobal.style.display = 'none';
+                } else {
+                    alert(`Erreur: ${result.message || 'Une erreur est survenue.'}`);
+                    // Annule les modifications en cas d'erreur en réinitialisant aux valeurs originales.
+                    profileForm.querySelectorAll('.field-wrapper input[data-modified="true"]').forEach(input => {
+                        input.value = input.dataset.original;
+                        input.dataset.modified = "false";
+                    });
+                    hasChange = false;
+                    submitGlobal.style.display = 'none';
+                }
+            } catch (error) {
+                console.error("Erreur lors de la mise à jour du profil:", error);
+                alert("Une erreur est survenue lors de la mise à jour du profil. Veuillez réessayer.");
+                // Annule les modifications en cas d'erreur.
+                profileForm.querySelectorAll('.field-wrapper input[data-modified="true"]').forEach(input => {
+                    input.value = input.dataset.original;
+                    input.dataset.modified = "false";
+                });
+                hasChange = false;
+                submitGlobal.style.display = 'none';
+            }
+        });
+    }
+
+    // Soumission du formulaire (pour les autres formulaires sur la page).
     // Récupère l'élément formulaire principal de la page.
     // Il est préférable d'utiliser un ID plus spécifique si plusieurs formulaires existent, 
     // mais document.querySelector('form') sélectionnera le premier trouvé.
     const form = document.querySelector('form'); 
 
-    // Si un formulaire est trouvé sur la page.
-    if (form) {
+    // Si un formulaire est trouvé sur la page et que ce n'est pas le formulaire de profil.
+    if (form && form.id !== 'profile-form') {
         // Ajoute un écouteur d'événement qui se déclenche lorsque l'utilisateur tente de soumettre le formulaire.
         form.addEventListener('submit', function (event) {
             // Vérifie si la case "changer le mot de passe" est cochée et si les éléments correspondants existent.
             if (changePasswordCheckbox && changePasswordCheckbox.checked) {
                 // Vérifie une dernière fois que les mots de passe saisis correspondent.
                 // Bien que la validation 'onkeyup' et 'onblur' existe, cette vérification à la soumission est une sécurité supplémentaire.
-                if (newPasswordInput.value !== confirmPasswordInput.value) {
+                if (newPasswordInput && confirmPasswordInput && newPasswordInput.value !== confirmPasswordInput.value) {
                     // Affiche une alerte à l'utilisateur.
                     alert("Les nouveaux mots de passe ne correspondent pas.");
                     // Empêche la soumission du formulaire.
@@ -206,7 +357,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 // Vérifie si le nouveau mot de passe respecte une politique de complexité minimale (exemple simple).
                 // REMARQUE IMPORTANTE : Une validation de complexité de mot de passe robuste DOIT également être effectuée côté serveur.
                 // La validation côté client est une aide pour l'utilisateur mais peut être contournée.
-                if (newPasswordInput.value.length < 6) { // Exemple : longueur minimale de 6 caractères.
+                if (newPasswordInput && newPasswordInput.value.length < 6) { // Exemple : longueur minimale de 6 caractères.
                     alert("Le nouveau mot de passe doit contenir au moins 6 caractères.");
                     event.preventDefault(); // Empêche la soumission.
                     newPasswordInput.focus(); // Donne le focus au champ du nouveau mot de passe.
