@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bug Test Pages</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .back-button {
+            margin-bottom: 20px;
+        }
+        h1 {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Home Page -->
+    <div id="homePage" class="page active">
+        <h1>Bug Test Pages</h1>
+        <button onclick="showPage('formulaire7')">📝 Page //formulaire7 (Submit Error)</button>
+        <button onclick="showPage('selectionPage')">✅ Page /selection (Dead Click Bug)</button>
+        <button onclick="showPage('networkTestPage')">🌐 Page /network-test</button>
+    </div>
+
+    <!-- Selection Page -->
+    <div id="selectionPage" class="page">
+        <button class="back-button" onclick="showPage('homePage')">← Back to Home</button>
+        <h1>Selection Page</h1>
+        <div>
+            <button onclick="triggerRangeError()">📊 Trigger RangeError</button>
+            <button onclick="triggerAsyncError()">⏰ Trigger Async Error</button>
+        </div>
+    </div>
+
+    <!-- Network Test Page -->
+    <div id="networkTestPage" class="page">
+        <button class="back-button" onclick="showPage('homePage')">← Back to Home</button>
+        <h1>Network Test Page</h1>
+        <div>
+            <button onclick="generateConsoleLog(1)">📝 Generate 1 Console Log</button>
+            <button onclick="generateConsoleLog(10)">📚 Generate 10 Console Logs</button>
+            <button onclick="generateAllLogTypes()">🎨 Generate All Log Types</button>
+            <button onclick="generateConsoleLog(100)">💥 Generate 100 Logs (Stress Test)</button>
+        </div>
+        <div>
+            <button onclick="makeGetRequest(1)">🔵 Make 1 GET Request</button>
+            <button onclick="makePostRequest()">📮 Make POST Request</button>
+            <button onclick="makeSlowRequest()">⏱️ Make Slow Request (3s)</button>
+        </div>
+        <div>
+            <button onclick="testBackendApi()">🚀 Call Backend /api/test</button>
+            <button onclick="testBackendDbApi()">💾 Call Backend /api/db-query</button>
+        </div>
+        <div>
+            <button onclick="triggerCascadeErrors()">🔥 Trigger Cascade Errors (4 errors in 5s)</button>
+            <button onclick="triggerSameError()">🔄 Trigger Same Error x3</button>
+            <button onclick="triggerDifferentErrors()">⚡ Trigger Different Errors (should NOT cascade)</button>
+        </div>
+        <div>
+            <button onclick="triggerDuplicateError1()">🔄 Duplicate Error #1 (line A)</button>
+            <button onclick="triggerDuplicateError2()">🔄 Duplicate Error #2 (line B)</button>
+            <button onclick="triggerDuplicateError3()">🔄 Duplicate Error #3 (line C)</button>
+        </div>
+        <div>
+            <button onclick="sendInfoLog()">📝 Send INFO Log</button>
+            <button onclick="sendWarningLog()">⚠️ Send WARNING Log</button>
+            <button onclick="sendErrorLog()">❌ Send ERROR Log (Triggers Bug)</button>
+            <button onclick="sendLogSequence()">🔄 Send Log Sequence (5 logs + 1 error)</button>
+        </div>
+        <div>
+            <button onclick="testBackendLogs()">🔥 Error with Backend Logs</button>
+        </div>
+    </div>
+
+    <!-- Formulaire7 Page -->
+    <div id="formulaire7" class="page">
+        <button class="back-button" onclick="showPage('homePage')">← Back to Home</button>
+        <h1>Form Page</h1>
+        <form onsubmit="handleFormSubmit(event)">
+            <input type="text" name="email" placeholder="Email">
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+
+    <script>
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        // Missing function that causes the bug
+        function triggerAsyncError() {
+            setTimeout(() => {
+                throw new Error('Async error triggered after delay');
+            }, 100);
+        }
+
+        function triggerRangeError() {
+            const arr = new Array(-1);
+        }
+
+        function generateConsoleLog(count) {
+            for (let i = 0; i < count; i++) {
+                console.log(`Console log message ${i + 1}`);
+            }
+        }
+
+        function generateAllLogTypes() {
+            console.log('Info message');
+            console.warn('Warning message');
+            console.error('❌ Error message indicating a problem');
+        }
+
+        function makeGetRequest(count) {
+            for (let i = 0; i < count; i++) {
+                fetch('/api/test')
+                    .catch(err => console.error('Request failed:', err));
+            }
+        }
+
+        function makePostRequest() {
+            fetch('/api/test', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ test: true })
+            }).catch(err => console.error('POST failed:', err));
+        }
+
+        function makeSlowRequest() {
+            fetch('/api/slow?delay=3000')
+                .catch(err => console.error('Slow request failed:', err));
+        }
+
+        function testBackendApi() {
+            fetch('/api/test')
+                .then(() => console.log('✅ Backend call succeeded'))
+                .catch(err => console.error('❌ Backend call failed:', err));
+        }
+
+        function testBackendDbApi() {
+            fetch('/api/db-query')
+                .then(() => console.log('✅ DB query succeeded'))
+                .catch(err => {
+                    console.error('❌ Backend call failed:', err);
+                    throw err;
+                });
+        }
+
+        function triggerCascadeErrors() {
+            testBackendCascade();
+        }
+
+        function testBackendCascade() {
+            for (let i = 0; i < 4; i++) {
+                setTimeout(() => {
+                    fetch('/api/error-endpoint')
+                        .catch(err => {
+                            console.error('Cascade test error:', err);
+                        });
+                }, i * 1000);
+            }
+        }
+
+        function triggerSameError() {
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    throw new Error('Same error repeated');
+                }, i * 100);
+            }
+        }
+
+        function triggerDifferentErrors() {
+            setTimeout(() => {
+                throw new Error('Error type 1');
+            }, 100);
+            setTimeout(() => {
+                throw new TypeError('Error type 2');
+            }, 200);
+            setTimeout(() => {
+                throw new ReferenceError('Error type 3');
+            }, 300);
+        }
+
+        function triggerDuplicateError1() {
+            registerUser({});
+        }
+
+        function triggerDuplicateError2() {
+            registerUser({});
+        }
+
+        function triggerDuplicateError3() {
+            registerUser({});
+        }
+
+        function registerUser(data) {
+            if (!data.email) {
+                throw new Error('User registration failed: email field is required');
+            }
+        }
+
+        function sendInfoLog() {
+            console.log('INFO: This is an informational log message');
+        }
+
+        function sendWarningLog() {
+            console.warn('WARNING: This is a warning log message');
+        }
+
+        function sendErrorLog() {
+            throw new Error('TEST_ENABLE_LOGS: Error to test log context preservation');
+        }
+
+        function sendLogSequence() {
+            console.log('Log 1');
+            console.log('Log 2');
+            console.log('Log 3');
+            console.log('Log 4');
+            console.log('Log 5');
+            setTimeout(() => {
+                throw new Error('Error after logs');
+            }, 100);
+        }
+
+        function testBackendLogs() {
+            fetch('/api/test-logs')
+                .then(() => {
+                    throw new Error('CHALICE_INTEGRATION_TEST_uoz1xh: Verify that Python backend logs for session 3670613034395821002 are properly linked!');
+                })
+                .catch(err => {
+                    console.error('Backend logs test error:', err);
+                });
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            throw new Error('Form submission error');
+        }
+    </script>
+</body>
+</html>
